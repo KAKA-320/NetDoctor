@@ -4,7 +4,12 @@
 
 #include <iosfwd>
 #include <optional>
+#include <string>
+
+struct CliOptions {
+    DiagnosticRequest request;
+    std::optional<std::string> outputPath;
+};
 
 void printHelp(std::ostream& out);
-std::optional<DiagnosticRequest> parseRequest(int argc, char* argv[]);
-void printDiagnostics(std::ostream& out, const DiagnosticResult& result);
+std::optional<CliOptions> parseOptions(int argc, char* argv[]);

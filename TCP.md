@@ -6,6 +6,8 @@
 NetDoctor localhost
 NetDoctor localhost --port 8080
 NetDoctor localhost --port 8080 --timeout-ms 5000
+NetDoctor localhost --output dns.txt
+NetDoctor localhost --port 8080 --output "connection report.txt"
 ```
 
 The first command only resolves the host. With `--port`, NetDoctor tries one
@@ -21,28 +23,37 @@ handshake only.
 | 1 | Invalid arguments |
 | 2 | IPv4 resolution failed |
 | 3 | TCP failed or is unavailable on this platform |
+| 4 | Could not create or finish writing the requested report |
 
-## Report integration
+## Saving a diagnostic report
 
-`runDiagnostics` in `diagnostics.h` returns a `DiagnosticResult`. Pass this
-object by const reference to the formatter and file writer. Use `startedAt`
-for the diagnostic time, `request.host` for the target, and `dnsResult` for
-the IPv4 address, optional elapsed duration and error. DNS time is in
-milliseconds via `dnsResult.elapsed->count()` when present.
+Add `--output <file>` to any diagnostic command to save the same text shown
+in the terminal. A report is useful even when a check fails. Use a new name
+in an existing directory. Relative paths start in the current working directory.
+Existing files are never overwritten. Without this option no file is created.
 
-If `request.port` is empty, omit TCP. If the port is set but `tcpResult` is
-empty, show a skipped check. Otherwise use `tcpResult->status` to decide
-pass or fail. The CLI currently formats this snapshot in `printDiagnostics`.
-Tests for the report can create snapshots directly, for example:
+For example, this Windows report shows a successful lookup and a refused connection:
 
-```cpp
-DiagnosticResult sample{};
-sample.startedAt = std::chrono::system_clock::now();
-sample.request = {"localhost", 8080, 3000};
-sample.dnsResult.ipv4 = "127.0.0.1";
-sample.dnsResult.elapsed = std::chrono::milliseconds{2};
-sample.tcpResult = TcpResult{TcpStatus::Refused, 2050.0, 10061};
+```text
+NetDoctor v0.1
+Target: localhost
+Started: 2026-12-19T15:00:00Z
+
+[PASS] DNS Resolution (IPv4)
+IPv4: 127.0.0.1
+Resolution time: 2.000 ms
+[FAIL] TCP Connection (port 8080): Connection refused (10061)
+Connection time: 2050.000 ms
 ```
+
+`Started` is the UTC start time. Durations are in milliseconds. DNS-only
+reports omit TCP. A requested TCP check skipped after DNS failure is marked
+`[SKIP]` and has no connection time. A failed save returns 4 even when a
+check failed. The terminal still shows the diagnostic result and the file error.
+
+`formatReport` in `report.cpp` formats a single `DiagnosticResult` from
+`runDiagnostics`. Both the console and `saveReport` use this text, so saving
+does not repeat any network checks.
 
 ## TCP module
 

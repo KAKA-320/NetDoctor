@@ -21,8 +21,11 @@ if(WIN32)
     target_link_libraries(netdoctor_diagnostics PUBLIC netdoctor_tcp)
 endif()
 
+add_library(netdoctor_report STATIC report.cpp)
+target_include_directories(netdoctor_report PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+
 add_executable(NetDoctor main.cpp cli.cpp)
-target_link_libraries(NetDoctor PRIVATE netdoctor_diagnostics)
+target_link_libraries(NetDoctor PRIVATE netdoctor_diagnostics netdoctor_report)
 
 include(GNUInstallDirs)
 install(TARGETS NetDoctor
@@ -48,10 +51,21 @@ if(BUILD_TESTING)
     target_link_libraries(dns_test PRIVATE netdoctor_dns)
     add_test(NAME dns_result COMMAND dns_test)
 
+    add_executable(report_test tests/report_test.cpp)
+    target_link_libraries(report_test PRIVATE netdoctor_report)
+    add_test(NAME report_format COMMAND report_test)
+
+    foreach(case IN ITEMS save failed_dns existing_file missing_directory)
+        add_test(NAME report_${case}
+            COMMAND ${CMAKE_COMMAND} "-DAPP=$<TARGET_FILE:NetDoctor>" "-DCASE=${case}"
+                    -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/report.cmake")
+    endforeach()
+
     foreach(case IN ITEMS help short_help missing extra localhost ipv4 empty invalid
                           skip_tcp missing_port zero_port high_port malformed_port
                           bad_timeout large_timeout timeout_only duplicate_port
-                          duplicate_timeout unknown_option)
+                          duplicate_timeout unknown_option host_whitespace
+                          missing_output duplicate_output option_as_path empty_output)
         add_test(NAME ${case}
             COMMAND ${CMAKE_COMMAND} "-DAPP=$<TARGET_FILE:NetDoctor>" "-DCASE=${case}"
                     -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/cli.cmake")

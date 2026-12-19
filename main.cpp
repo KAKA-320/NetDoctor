@@ -1,4 +1,5 @@
 #include "cli.h"
+#include "report.h"
 
 #include <iostream>
 #include <string_view>
@@ -8,16 +9,22 @@ int main(int argc, char* argv[]) {
         printHelp(std::cout);
         return 0;
     }
-    const auto request = parseRequest(argc, argv);
-    if (!request) {
+    const auto options = parseOptions(argc, argv);
+    if (!options) {
         printHelp(std::cerr);
         return 1;
     }
 
-    const auto result = runDiagnostics(*request);
+    const auto result = runDiagnostics(options->request);
     int status = 0;
     if (!result.dnsResult.error.empty()) status = 2;
     else if (result.tcpResult && result.tcpResult->status != TcpStatus::Connected) status = 3;
-    printDiagnostics(status == 0 ? std::cout : std::cerr, result);
+    const auto report = formatReport(result);
+    (status == 0 ? std::cout : std::cerr) << report;
+    if (options->outputPath && !saveReport(*options->outputPath, report)) {
+        std::cerr << "Cannot save report to '" << *options->outputPath
+                  << "'. Choose a new file in a writable directory.\n";
+        return 4;
+    }
     return status;
 }
