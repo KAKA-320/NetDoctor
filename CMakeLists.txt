@@ -5,27 +5,33 @@ project(NetDoctor LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+add_library(netdoctor_dns STATIC dns.cpp)
+target_include_directories(netdoctor_dns PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+if(WIN32)
+    target_link_libraries(netdoctor_dns PRIVATE ws2_32)
+endif()
+
 add_executable(NetDoctor
     main.cpp
     cli.cpp
-    dns.cpp
 )
-
-if(WIN32)
-    target_link_libraries(NetDoctor PRIVATE ws2_32)
-endif()
-
-include(CTest)
-if(BUILD_TESTING)
-    foreach(case IN ITEMS help short_help missing extra localhost ipv4 empty invalid)
-        add_test(NAME ${case}
-            COMMAND ${CMAKE_COMMAND} "-DAPP=$<TARGET_FILE:NetDoctor>" "-DCASE=${case}"
-                    -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/cli.cmake")
-    endforeach()
-endif()
+target_link_libraries(NetDoctor PRIVATE netdoctor_dns)
 
 include(GNUInstallDirs)
 install(TARGETS NetDoctor
     LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
 )
+
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(dns_test tests/dns_test.cpp)
+    target_link_libraries(dns_test PRIVATE netdoctor_dns)
+    add_test(NAME dns_result COMMAND dns_test)
+
+    foreach(case IN ITEMS help short_help missing extra localhost ipv4 empty invalid)
+        add_test(NAME ${case}
+            COMMAND ${CMAKE_COMMAND} "-DAPP=$<TARGET_FILE:NetDoctor>" "-DCASE=${case}"
+                    -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/cli.cmake")
+    endforeach()
+endif()
