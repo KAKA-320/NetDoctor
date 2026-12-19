@@ -2,7 +2,7 @@
 
 #include <string>
 
-enum class TcpStatus { Connected, Refused, Timeout, InvalidArgument, NetworkError };
+enum class TcpStatus { Connected, Refused, Timeout, InvalidArgument, NetworkError, Unsupported };
 
 struct TcpResult {
     TcpStatus status;
@@ -10,4 +10,6 @@ struct TcpResult {
     int errorCode;  // Native socket error, or zero if no system error occurred.
 };
 
-TcpResult checkTcp(const std::string& ipv4, int port, int timeoutMs = 3000);
+inline constexpr int defaultTcpTimeoutMs = 3000;
+
+TcpResult checkTcp(const std::string& ipv4, int port, int timeoutMs = defaultTcpTimeoutMs);

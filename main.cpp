@@ -1,38 +1,23 @@
 #include "cli.h"
-#include "dns.h"
 
-#include <iomanip>
 #include <iostream>
-#include <string>
+#include <string_view>
 
 int main(int argc, char* argv[]) {
-    if (argc != 2) {
+    if (argc == 2 && (std::string_view(argv[1]) == "--help" || std::string_view(argv[1]) == "-h")) {
+        printHelp(std::cout);
+        return 0;
+    }
+    const auto request = parseRequest(argc, argv);
+    if (!request) {
         printHelp(std::cerr);
         return 1;
     }
 
-    const std::string host = argv[1];
-    if (host == "--help" || host == "-h") {
-        printHelp(std::cout);
-        return 0;
-    }
-
-    const auto result = dns::resolve(host);
-    const bool success = result.error.empty();
-    auto& out = success ? std::cout : std::cerr;
-    out << "NetDoctor v0.1\n";
-    out << "Target: " << host << "\n\n";
-    if (success) {
-        out << "[PASS] DNS Resolution (IPv4)\n";
-        out << "IPv4: " << result.ipv4 << '\n';
-    } else {
-        out << "[FAIL] DNS Resolution (IPv4): " << result.error << '\n';
-    }
-
-    if (result.elapsed) {
-        out << "Resolution time: " << std::fixed << std::setprecision(3)
-            << result.elapsed->count() << " ms\n";
-    }
-
-    return success ? 0 : 2;
+    const auto result = runDiagnostics(*request);
+    int status = 0;
+    if (!result.dnsResult.error.empty()) status = 2;
+    else if (result.tcpResult && result.tcpResult->status != TcpStatus::Connected) status = 3;
+    printDiagnostics(status == 0 ? std::cout : std::cerr, result);
+    return status;
 }
