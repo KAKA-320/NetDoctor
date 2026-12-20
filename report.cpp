@@ -6,7 +6,28 @@
 #include <iomanip>
 #include <sstream>
 
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#include <sys/stat.h>
+#endif
+
 namespace {
+std::FILE* createReportFile(const char* path) {
+#ifdef _WIN32
+    // Older MSVCRT versions do not support fopen's exclusive "x" mode.
+    const int fd = _open(path, _O_WRONLY | _O_CREAT | _O_EXCL | _O_TEXT,
+                         _S_IREAD | _S_IWRITE);
+    if (fd == -1) return nullptr;
+
+    auto* file = _fdopen(fd, "w");
+    if (!file) _close(fd);
+    return file;
+#else
+    return std::fopen(path, "wx");
+#endif
+}
+
 const char* tcpStatusText(TcpStatus status) {
     switch (status) {
     case TcpStatus::Connected: return "Connected";
@@ -57,8 +78,7 @@ std::string formatReport(const DiagnosticResult& result) {
 }
 
 bool saveReport(const std::string& path, const std::string& report) {
-    // Exclusive creation avoids a race between checking the path and opening it.
-    auto* file = std::fopen(path.c_str(), "wx");
+    auto* file = createReportFile(path.c_str());
     if (!file) return false;
     const bool written = std::fwrite(report.data(), 1, report.size(), file) == report.size();
     // Closing the stream can reveal a buffered write failure.
