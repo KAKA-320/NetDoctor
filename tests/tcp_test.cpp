@@ -1,4 +1,5 @@
 #include "tcp.h"
+#include "diagnostics.h"
 
 #include <iostream>
 #include <string>
@@ -24,6 +25,16 @@ bool testPort(SOCKET server, const std::string& name) {
     }
     int port = ntohs(address.sin_port);
     std::cout << "127.0.0.1:" << port << " ";
+    if (name == "dns_connected" || name == "dns_refused") {
+        const bool listening = name == "dns_connected";
+        if (listening && listen(server, 1)) return false;
+        const auto result = runDiagnostics({"127.0.0.1", port, 8000});
+        if (!result.dnsResult.error.empty() || result.dnsResult.ipv4 != "127.0.0.1" ||
+            !result.tcpResult || result.request.port != port) return false;
+        return check(name, *result.tcpResult,
+                     listening ? TcpStatus::Connected : TcpStatus::Refused,
+                     listening ? 0 : WSAECONNREFUSED);
+    }
     if (name == "connected") {
         if (listen(server, 1)) return false;
         return check(name, checkTcp("127.0.0.1", port), TcpStatus::Connected, 0);
